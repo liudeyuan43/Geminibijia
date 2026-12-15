@@ -1,7 +1,7 @@
 {
   "name": "bijia-helper",
   "version": "1.0.0",
-  "description": "多平台比价与性价比导购 App（Capacitor 打包 Android APK）",
+  "description": "多平台比价与性价比导购 App（内置多多进宝真实接口 + Capacitor APK 打包）",
   "scripts": {
     "cap:init": "npx cap add android",
     "cap:sync": "npx cap sync android"

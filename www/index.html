@@ -730,11 +730,8 @@
       return `
         <article class="card-dark rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer open-detail-card" data-id="${item.id}">
           <div class="flex gap-3">
-            <!-- Placeholder Thumbnail -->
-            <div class="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-900 text-center">
-              <span class="rounded px-1.5 py-0.5 text-[10px] font-bold text-white" style="background:${meta.color}">${meta.icon}</span>
-              <span class="mt-1 text-[10px] text-slate-400">${item.shopType}</span>
-            </div>
+            <!-- Product Thumbnail (API Image or Platform Fallback) -->
+            ${item.image ? `<img src="${item.image}" alt="" class="h-20 w-20 shrink-0 rounded-xl border border-white/10 bg-slate-900 object-cover" loading="lazy" />` : `<div class="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-900 text-center"><span class="rounded px-1.5 py-0.5 text-[10px] font-bold text-white" style="background:${meta.color}">${meta.icon}</span><span class="mt-1 text-[10px] text-slate-400">${item.shopType}</span></div>`}
 
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
