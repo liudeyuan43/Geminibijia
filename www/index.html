@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>比价助手 · 多平台报价与性价比导购</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background-color: #0B0F17;
+      color: #F3F4F6;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .glass-dark {
+      background: rgba(15, 20, 31, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .card-dark {
+      background: #141A26;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      will-change: transform;
+      transition: transform 0.24s var(--spring), border-color 0.2s ease, box-shadow 0.24s var(--spring);
+    }
+    .card-dark:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+      transform: translateY(-1px);
+    }
+    .card-dark:active {
+      transform: scale(0.988);
+    }
+    .tap-btn {
+      transition: transform 0.16s var(--spring), background-color 0.16s ease, opacity 0.16s ease;
+    }
+    .tap-btn:active { transform: scale(0.95); }
+    .modal-backdrop {
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal-sheet {
+      transform: translateY(100%);
+      transition: transform 0.32s var(--spring);
+    }
+    .modal-backdrop.open .modal-sheet { transform: translateY(0); }
+    @media (min-width: 768px) {
+      .modal-sheet { transform: translateY(16px) scale(0.97); opacity: 0; transition: transform 0.26s var(--spring), opacity 0.2s ease; }
+      .modal-backdrop.open .modal-sheet { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .toast-pill {
+      transform: translate(-50%, -18px) scale(0.96);
+      opacity: 0; pointer-events: none;
+      transition: transform 0.24s var(--spring), opacity 0.2s ease;
+    }
+    .toast-pill.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Toast -->
+  <div id="toast" class="toast-pill fixed top-5 left-1/2 z-50 flex items-center gap-2 rounded-full border border-white/15 bg-slate-900/95 px-4 py-2 text-xs font-medium text-white shadow-2xl">
+    <i data-lucide="info" class="h-3.5 w-3.5 text-sky-400 shrink-0"></i>
+    <span id="toastText">提示</span>
+  </div>
+
+  <!-- Top Sticky Header -->
+  <header class="glass-dark sticky top-0 z-30 border-b border-white/10">
+    <div class="mx-auto max-w-4xl px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-md">
+            <i data-lucide="scale" class="h-5 w-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="truncate text-base font-bold tracking-tight text-white">比价助手</h1>
+            <p class="truncate text-[11px] text-slate-400">多平台报价对比 · 百分制性价比评分</p>
+          </div>
+        </div>
+
+        <!-- Network & Backend Status Button -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="checkNetBtn" class="tap-btn flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10">
+            <span id="netDot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span id="netLabel">网络正常</span>
+          </button>
+          <button id="openSettingsBtn" class="tap-btn flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10" title="接口与合规说明">
+            <i data-lucide="settings" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Link Input (visible on compare tab) -->
+      <div id="searchWrap" class="mt-3 flex items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="输入商品名，或粘贴淘宝/京东/拼多多链接..."
+            class="w-full rounded-2xl border border-white/10 bg-[#1B2232] py-2.5 pl-10 pr-9 text-sm text-white placeholder-slate-400 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
+          />
+          <button id="clearInputBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="清空">
+            <i data-lucide="x" class="h-3.5 w-3.5"></i>
+          </button>
+        </div>
+        <button id="searchActionBtn" class="tap-btn shrink-0 rounded-2xl bg-sky-500 px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400">
+          比价
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-4xl px-4 pt-4">
+
+    <!-- TAB 1: COMPARE RESULTS -->
+    <section id="tab-compare" class="space-y-4">
+      <!-- Data Mode & History Bar -->
+      <div class="rounded-2xl border border-white/10 bg-[#121826] p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <span id="modeBadge" class="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">第1期演示数据</span>
+            <span id="parsedHint" class="text-[11px] text-slate-400">粘贴链接可自动提取平台；接入后端联盟接口后返回实时报价</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button data-demo-q="百事可乐 330ml 24罐" class="quick-q tap-btn rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/10">百事可乐24罐</button>
+            <button data-demo-q="降噪蓝牙耳机" class="quick-q tap-btn rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/10">降噪耳机</button>
+          </div>
+        </div>
+        <!-- Search History Chips -->
+        <div id="historyRow" class="mt-2.5 hidden flex-wrap items-center gap-1.5 border-t border-white/5 pt-2">
+          <span class="text-[10px] text-slate-500">最近搜索：</span>
+          <div id="historyChips" class="flex flex-wrap items-center gap-1.5"></div>
+          <button id="clearHistoryBtn" class="ml-auto text-[10px] text-slate-500 hover:text-slate-300">清空</button>
+        </div>
+      </div>
+
+      <!-- 3 Sort Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+          <button data-sort="price" class="sort-btn tap-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold">价格从低到高</button>
+          <button data-sort="score" class="sort-btn tap-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold">性价比从高到低</button>
+          <button data-sort="goodRate" class="sort-btn tap-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold">好评率从高到低</button>
+        </div>
+        <span id="groupSummary" class="text-[11px] text-slate-400">同组中位价 ¥0</span>
+      </div>
+
+      <!-- Offers List -->
+      <div id="offersList" class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Compliance Disclaimer Footer -->
+      <div class="rounded-2xl border border-white/5 bg-white/[0.02] p-3 text-[11px] leading-relaxed text-slate-400">
+        口径说明：本页面展示接口返回的标价、券后价（仅计优惠券与满减）及单独列出的运费，不承诺全网最低；性价比评分为同组报价相对打分。通过导购链接跳转下单可能产生推广佣金，最终成交价、库存与售后以各平台结算页为准。
+      </div>
+    </section>
+
+    <!-- TAB 2: FAVORITES -->
+    <section id="tab-fav" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">常用收藏</h2>
+          <p class="text-xs text-slate-400">保存在本地，方便随时对比回看</p>
+        </div>
+        <span id="favCountBadge" class="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-300">0 条</span>
+      </div>
+      <div id="favList" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+    </section>
+
+    <!-- TAB 3: SCORE MODEL & TEST CASES -->
+    <section id="tab-model" class="hidden space-y-4">
+      <div class="card-dark rounded-2xl p-4">
+        <h2 class="text-base font-bold text-white">百分制性价比评分模型</h2>
+        <p class="mt-1 text-xs text-slate-400">同组商品内部相对比较，满分 100 分：≥80 高性价比 · 60–79 中等 · &lt;60 一般</p>
+        <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-5">
+          <div class="rounded-xl bg-white/5 p-2.5 text-center">
+            <div class="text-sm font-bold text-sky-400">40%</div>
+            <div class="mt-0.5 text-[11px] text-slate-300">价格水平</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2.5 text-center">
+            <div class="text-sm font-bold text-emerald-400">20%</div>
+            <div class="mt-0.5 text-[11px] text-slate-300">好评率</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2.5 text-center">
+            <div class="text-sm font-bold text-violet-400">15%</div>
+            <div class="mt-0.5 text-[11px] text-slate-300">店铺可信度</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2.5 text-center">
+            <div class="text-sm font-bold text-amber-400">15%</div>
+            <div class="mt-0.5 text-[11px] text-slate-300">销量水平</div>
+          </div>
+          <div class="rounded-xl bg-white/5 p-2.5 text-center">
+            <div class="text-sm font-bold text-rose-400">10%</div>
+            <div class="mt-0.5 text-[11px] text-slate-300">售后保障</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-dark rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">评分函数实时验证（4 组标准用例）</h3>
+          <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">calcScore()</span>
+        </div>
+        <div id="testCasesContainer" class="mt-3 space-y-2.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="glass-dark fixed bottom-0 left-0 right-0 z-30 border-t border-white/10">
+    <div class="mx-auto flex max-w-md items-center justify-around px-4 py-2">
+      <button data-tab="compare" class="nav-btn tap-btn flex flex-col items-center gap-0.5 rounded-xl px-5 py-1.5 text-sky-400">
+        <i data-lucide="layout-list" class="h-5 w-5"></i>
+        <span class="text-[11px] font-semibold">比价结果</span>
+      </button>
+      <button data-tab="fav" class="nav-btn tap-btn relative flex flex-col items-center gap-0.5 rounded-xl px-5 py-1.5 text-slate-400">
+        <i data-lucide="bookmark" class="h-5 w-5"></i>
+        <span class="text-[11px] font-medium">常用收藏</span>
+        <span id="navFavDot" class="hidden absolute right-3.5 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-slate-950">0</span>
+      </button>
+      <button data-tab="model" class="nav-btn tap-btn flex flex-col items-center gap-0.5 rounded-xl px-5 py-1.5 text-slate-400">
+        <i data-lucide="calculator" class="h-5 w-5"></i>
+        <span class="text-[11px] font-medium">评分模型</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- DETAIL MODAL (5-Dimension Breakdown + 30-Day Snapshot Chart + Jump) -->
+  <div id="detailModal" class="modal-backdrop fixed inset-0 z-40 flex items-end justify-center bg-black/70 md:items-center md:p-4">
+    <div class="modal-sheet flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#121826] shadow-2xl md:rounded-3xl">
+      <div class="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="dtPlatform" class="rounded-md px-2 py-0.5 text-[11px] font-bold text-white"></span>
+          <span id="dtShop" class="truncate text-xs text-slate-300"></span>
+        </div>
+        <button id="closeDetailBtn" class="tap-btn flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-300 hover:bg-white/20">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div>
+          <h3 id="dtTitle" class="text-base font-bold leading-snug text-white"></h3>
+          <div class="mt-2.5 flex flex-wrap items-baseline gap-2.5">
+            <span class="text-xs text-slate-400">券后价</span>
+            <span id="dtCouponPrice" class="text-2xl font-extrabold text-amber-400"></span>
+            <span id="dtListPrice" class="text-xs text-slate-500 line-through"></span>
+            <span id="dtFreight" class="rounded-md bg-white/5 px-2 py-0.5 text-[11px] text-slate-300"></span>
+          </div>
+        </div>
+
+        <!-- 5-Dimension Score Breakdown -->
+        <div class="rounded-2xl border border-white/10 bg-[#182032] p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">性价比评分明细</span>
+            <div class="flex items-center gap-2">
+              <span id="dtTotalScore" class="text-lg font-extrabold text-sky-400"></span>
+              <span id="dtTierBadge" class="rounded-full px-2.5 py-0.5 text-[11px] font-bold"></span>
+            </div>
+          </div>
+          <div id="dtBreakdownBars" class="mt-3 space-y-2.5"></div>
+          <div id="dtAfterSaleTags" class="mt-3 flex flex-wrap gap-1.5 border-t border-white/5 pt-2.5"></div>
+        </div>
+
+        <!-- 30-Day Price Snapshot Trend -->
+        <div class="rounded-2xl border border-white/10 bg-[#182032] p-4">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-white">近 30 天报价快照走势</h4>
+              <p id="dtPositionNote" class="text-[11px] text-emerald-400"></p>
+            </div>
+            <span id="dtRangeText" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div class="relative h-40 w-full">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2.5 pt-1">
+          <button id="dtFavBtn" class="tap-btn flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-xs font-semibold text-white hover:bg-white/10">
+            <i data-lucide="bookmark" class="h-4 w-4"></i>
+            <span id="dtFavText">收藏</span>
+          </button>
+          <button id="dtJumpBtn" class="tap-btn flex flex-1 items-center justify-center gap-2 rounded-2xl bg-sky-500 py-3 text-sm font-bold text-slate-950 hover:bg-sky-400">
+            <span>前往对应平台领券下单</span>
+            <i data-lucide="external-link" class="h-4 w-4"></i>
+          </button>
+        </div>
+        <p class="text-center text-[10px] text-slate-500">跳转为导购推广链接，最终价格与售后请以平台结算页为准</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS & NETWORK CHECK MODAL -->
+  <div id="settingsModal" class="modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/70 md:items-center md:p-4">
+    <div class="modal-sheet w-full max-w-md rounded-t-3xl border border-white/10 bg-[#121826] p-5 shadow-2xl md:rounded-3xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">网络连接与后端接口配置</h3>
+        <button id="closeSettingsBtn" class="tap-btn flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-300">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div class="rounded-xl border border-white/10 bg-[#182032] p-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">当前设备网络状态</span>
+            <span id="modalNetStatus" class="font-semibold text-emerald-400">在线</span>
+          </div>
+          <div class="mt-1.5 flex items-center justify-between">
+            <span class="text-slate-400">后端聚合接口状态</span>
+            <span id="modalApiStatus" class="font-semibold text-amber-300">未配置（使用演示数据）</span>
+          </div>
+        </div>
+
+        <div>
+          <label for="apiUrlInput" class="block text-xs font-medium text-slate-300">后端云函数地址（第 2 期接入真实联盟 API 后填入）</label>
+          <input
+            id="apiUrlInput"
+            type="url"
+            placeholder="例如 https://your-api.example.com"
+            class="mt-1.5 w-full rounded-xl border border-white/10 bg-[#1B2232] px-3 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <div class="flex gap-2">
+          <button id="testApiBtn" class="tap-btn flex-1 rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-semibold text-white hover:bg-white/10">检测连通性</button>
+          <button id="saveApiBtn" class="tap-btn flex-1 rounded-xl bg-sky-500 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400">保存配置</button>
+        </div>
+
+        <p class="text-[11px] leading-relaxed text-slate-400">
+          关于合规：本应用为多平台导购比价工具，接入联盟接口后可能包含推广位佣金；不爬取平台非公开页面，不做绝对化最低价承诺。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 核心性价比评分函数 calcScore(item, medianPrice) —— 严格按方案 5 维加权
+    // =========================================================================
+    const SHOP_COEFF = { '自营': 1.0, '旗舰店': 0.8, '普通店': 0.6 };
+
+    function getSalesCoeff(sales) {
+      if (sales >= 50000) return 1.0;
+      if (sales >= 10000) return 0.85;
+      if (sales >= 2000)  return 0.7;
+      if (sales >= 500)   return 0.55;
+      return 0.4;
+    }
+
+    function calcScore(item, medianPrice) {
+      const safePrice = Math.max(0.01, Number(item.couponPrice) || 0.01);
+      const safeMedian = Math.max(0.01, Number(medianPrice) || safePrice);
+      const priceScore = Math.min(40, 40 * (safeMedian / safePrice));
+      const goodRateScore = 20 * Math.max(0, Math.min(1, Number(item.goodRate) || 0));
+      const shopScore = 15 * (SHOP_COEFF[item.shopType] ?? 0.6);
+      const salesScore = 15 * getSalesCoeff(Number(item.sales) || 0);
+      const validPolicies = ['退货政策', '运费险', '七天无理由'];
+      const hits = Array.isArray(item.afterSale)
+        ? item.afterSale.filter(x => validPolicies.includes(x)).length
+        : 0;
+      const afterSaleScore = 10 * (hits / 3);
+      const total = Math.round(priceScore + goodRateScore + shopScore + salesScore + afterSaleScore);
+
+      let tier = '一般';
+      if (total >= 80) tier = '高性价比';
+      else if (total >= 60) tier = '中等';
+
+      return {
+        total,
+        tier,
+        breakdown: {
+          price: Number(priceScore.toFixed(1)),
+          goodRate: Number(goodRateScore.toFixed(1)),
+          shop: Number(shopScore.toFixed(1)),
+          sales: Number(salesScore.toFixed(1)),
+          afterSale: Number(afterSaleScore.toFixed(1))
+        }
+      };
+    }
+
+    function getMedianPrice(items) {
+      if (!items.length) return 0;
+      const sorted = items.map(i => i.couponPrice).sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    // =========================================================================
+    // 2. 6 条完整模拟报价数据（含百事可乐 24 罐 & 降噪耳机，适配演示与搜索）
+    // =========================================================================
+    const PLATFORM_META = {
+      '京东':   { color: '#E1251B', icon: 'JD' },
+      '淘宝':   { color: '#FF5000', icon: 'TB' },
+      '拼多多': { color: '#E02E24', icon: 'PDD' },
+      '抖音商城': { color: '#334155', icon: 'DY' },
+      '唯品会': { color: '#DB2777', icon: 'VIP' }
+    };
+
+    const MOCK_GROUPS = {
+      cola: [
+        {
+          id: 'c1', group: 'cola', platform: '拼多多',
+          title: '百事可乐 330ml×24罐整箱装 细长罐 碳酸饮料',
+          price: 65.9, couponPrice: 42.9, freight: 0,
+          shopType: '旗舰店', shopScore: 4.8, sales: 69000, goodRate: 0.96,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [56.9, 54.9, 52.9, 49.9, 48.9, 46.9, 45.9, 42.9],
+          jumpUrl: 'pinduoduo://com.xunmeng.pinduoduo/goods.html',
+          webUrl: 'https://mobile.yangkeduo.com/'
+        },
+        {
+          id: 'c2', group: 'cola', platform: '京东',
+          title: '百事可乐 330ml×24罐整箱装 京东自营官方仓直发',
+          price: 59.9, couponPrice: 45.9, freight: 0,
+          shopType: '自营', shopScore: 4.9, sales: 120000, goodRate: 0.98,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [58.9, 55.9, 52.0, 49.9, 49.9, 47.9, 46.9, 45.9],
+          jumpUrl: 'openapp.jdmobile://virtual',
+          webUrl: 'https://m.jd.com/'
+        },
+        {
+          id: 'c3', group: 'cola', platform: '淘宝',
+          title: '天猫超市 百事可乐 330ml×24罐 碳酸汽水整箱',
+          price: 62.0, couponPrice: 47.5, freight: 0,
+          shopType: '自营', shopScore: 4.9, sales: 82000, goodRate: 0.97,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [60.0, 58.0, 54.0, 52.0, 50.0, 49.0, 48.5, 47.5],
+          jumpUrl: 'taobao://item.taobao.com/item.htm',
+          webUrl: 'https://m.taobao.com/'
+        },
+        {
+          id: 'c4', group: 'cola', platform: '抖音商城',
+          title: '百事可乐官方旗舰店 330ml×24罐整箱 直播立减',
+          price: 58.0, couponPrice: 46.8, freight: 0,
+          shopType: '旗舰店', shopScore: 4.7, sales: 31000, goodRate: 0.95,
+          afterSale: ['退货政策', '七天无理由'],
+          history30d: [55.0, 54.0, 52.0, 50.0, 49.0, 48.0, 47.5, 46.8],
+          jumpUrl: 'snssdk1128://ec_goods_detail',
+          webUrl: 'https://www.douyin.com/'
+        },
+        {
+          id: 'c5', group: 'cola', platform: '淘宝',
+          title: '饮品批发特惠仓 百事可乐 330ml×24罐 整箱装',
+          price: 49.9, couponPrice: 44.5, freight: 6,
+          shopType: '普通店', shopScore: 4.5, sales: 1800, goodRate: 0.91,
+          afterSale: ['七天无理由'],
+          history30d: [49.9, 48.9, 47.9, 46.9, 46.9, 45.9, 45.0, 44.5],
+          jumpUrl: 'taobao://item.taobao.com/item.htm',
+          webUrl: 'https://m.taobao.com/'
+        },
+        {
+          id: 'c6', group: 'cola', platform: '唯品会',
+          title: '百事可乐 330ml×24罐 品牌特卖 顺丰直发',
+          price: 64.0, couponPrice: 51.0, freight: 0,
+          shopType: '旗舰店', shopScore: 4.8, sales: 6500, goodRate: 0.96,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [62.0, 59.0, 57.0, 55.0, 54.0, 53.0, 52.0, 51.0],
+          jumpUrl: 'vipshop://showGoodsDetail',
+          webUrl: 'https://m.vip.com/'
+        }
+      ],
+      headphone: [
+        {
+          id: 'h1', group: 'headphone', platform: '拼多多',
+          title: 'AirQuiet Pro 头戴式主动降噪蓝牙耳机 国行正品',
+          price: 1699, couponPrice: 1549, freight: 0,
+          shopType: '旗舰店', shopScore: 4.8, sales: 24000, goodRate: 0.96,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [1899, 1799, 1749, 1699, 1659, 1629, 1599, 1549],
+          jumpUrl: 'pinduoduo://com.xunmeng.pinduoduo/goods.html',
+          webUrl: 'https://mobile.yangkeduo.com/'
+        },
+        {
+          id: 'h2', group: 'headphone', platform: '京东',
+          title: 'AirQuiet Pro 头戴式主动降噪蓝牙耳机 京东自营次日达',
+          price: 1799, couponPrice: 1599, freight: 0,
+          shopType: '自营', shopScore: 4.9, sales: 58000, goodRate: 0.98,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [1899, 1849, 1799, 1749, 1699, 1649, 1619, 1599],
+          jumpUrl: 'openapp.jdmobile://virtual',
+          webUrl: 'https://m.jd.com/'
+        },
+        {
+          id: 'h3', group: 'headphone', platform: '淘宝',
+          title: 'AirQuiet 官方旗舰店 Pro 降噪头戴耳机 48dB深度降噪',
+          price: 1899, couponPrice: 1679, freight: 0,
+          shopType: '旗舰店', shopScore: 4.8, sales: 32000, goodRate: 0.97,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [1899, 1899, 1849, 1799, 1749, 1719, 1699, 1679],
+          jumpUrl: 'taobao://item.taobao.com/item.htm',
+          webUrl: 'https://m.taobao.com/'
+        },
+        {
+          id: 'h4', group: 'headphone', platform: '抖音商城',
+          title: 'AirQuiet 影音官方店 Pro 降噪耳机 直播专享券',
+          price: 1729, couponPrice: 1589, freight: 0,
+          shopType: '旗舰店', shopScore: 4.7, sales: 11000, goodRate: 0.94,
+          afterSale: ['退货政策', '七天无理由'],
+          history30d: [1799, 1749, 1729, 1699, 1669, 1629, 1609, 1589],
+          jumpUrl: 'snssdk1128://ec_goods_detail',
+          webUrl: 'https://www.douyin.com/'
+        },
+        {
+          id: 'h5', group: 'headphone', platform: '淘宝',
+          title: '极客数码优选店 AirQuiet Pro 无线降噪耳机',
+          price: 1620, couponPrice: 1560, freight: 12,
+          shopType: '普通店', shopScore: 4.5, sales: 860, goodRate: 0.89,
+          afterSale: ['七天无理由'],
+          history30d: [1680, 1660, 1640, 1620, 1600, 1590, 1575, 1560],
+          jumpUrl: 'taobao://item.taobao.com/item.htm',
+          webUrl: 'https://m.taobao.com/'
+        },
+        {
+          id: 'h6', group: 'headphone', platform: '唯品会',
+          title: 'AirQuiet Pro 头戴无线降噪耳机 品牌特卖正品',
+          price: 1759, couponPrice: 1639, freight: 0,
+          shopType: '旗舰店', shopScore: 4.8, sales: 4100, goodRate: 0.96,
+          afterSale: ['退货政策', '运费险', '七天无理由'],
+          history30d: [1829, 1799, 1759, 1729, 1699, 1679, 1659, 1639],
+          jumpUrl: 'vipshop://showGoodsDetail',
+          webUrl: 'https://m.vip.com/'
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 3. 应用状态管理
+    // =========================================================================
+    let state = {
+      activeTab: 'compare',
+      sortBy: 'price', // 'price' | 'score' | 'goodRate'
+      currentItems: MOCK_GROUPS.cola.slice(),
+      apiBaseUrl: '',
+      history: ['百事可乐 330ml 24罐'],
+      favorites: [],
+      detailItem: null
+    };
+
+    try {
+      const savedFav = localStorage.getItem('bijia_favs');
+      if (savedFav) state.favorites = JSON.parse(savedFav);
+      const savedHist = localStorage.getItem('bijia_history');
+      if (savedHist) state.history = JSON.parse(savedHist);
+      const savedApi = localStorage.getItem('bijia_api_url');
+      if (savedApi) state.apiBaseUrl = savedApi;
+    } catch (e) {}
+
+    function persist() {
+      try {
+        localStorage.setItem('bijia_favs', JSON.stringify(state.favorites));
+        localStorage.setItem('bijia_history', JSON.stringify(state.history.slice(0, 8)));
+        localStorage.setItem('bijia_api_url', state.apiBaseUrl);
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    // =========================================================================
+    // 4. 网络连接检测 + 链接识别与查价
+    // =========================================================================
+    function updateNetworkUI() {
+      const online = navigator.onLine !== false;
+      const dot = document.getElementById('netDot');
+      const label = document.getElementById('netLabel');
+      const modalNet = document.getElementById('modalNetStatus');
+      const modalApi = document.getElementById('modalApiStatus');
+
+      dot.className = `h-2 w-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-rose-500'}`;
+      label.textContent = online ? (state.apiBaseUrl ? '实时接口' : '网络正常') : '网络断开';
+      modalNet.textContent = online ? '已连接互联网' : '离线（请检查手机网络）';
+      modalNet.className = `font-semibold ${online ? 'text-emerald-400' : 'text-rose-400'}`;
+      modalApi.textContent = state.apiBaseUrl ? state.apiBaseUrl : '未配置（使用第1期演示数据）';
+      modalApi.className = `font-semibold truncate max-w-[180px] ${state.apiBaseUrl ? 'text-sky-400' : 'text-amber-300'}`;
+    }
+
+    async function checkBackendHealth() {
+      updateNetworkUI();
+      if (!navigator.onLine) {
+        showToast('当前设备无网络连接，请检查 Wi-Fi 或移动数据');
+        return;
+      }
+      if (!state.apiBaseUrl) {
+        showToast('设备网络正常；当前为第1期演示模式，可在设置中填入后端地址');
+        return;
+      }
+      try {
+        const res = await fetch(`${state.apiBaseUrl}/health`, { method: 'GET' });
+        if (res.ok) showToast('网络正常，后端聚合接口连通成功');
+        else showToast(`后端返回状态码 ${res.status}，请检查云函数`);
+      } catch (e) {
+        showToast('无法连接到后端接口，请检查地址或 HTTPS 证书');
+      }
+    }
+
+    function detectLinkPlatform(raw) {
+      const s = raw.toLowerCase();
+      if (s.includes('yangkeduo') || s.includes('pinduoduo') || s.includes('ps=')) return '拼多多';
+      if (s.includes('jd.com') || s.includes('3.cn')) return '京东';
+      if (s.includes('tb.cn') || s.includes('taobao') || s.includes('tmall') || raw.includes('￥')) return '淘宝/天猫';
+      if (s.includes('douyin')) return '抖音商城';
+      return null;
+    }
+
+    async function runSearch(rawInput) {
+      const q = (rawInput || '').trim();
+      if (!q) {
+        showToast('请输入商品关键词或粘贴商品链接');
+        return;
+      }
+      if (!navigator.onLine) {
+        showToast('当前网络已断开，无法发起在线查询');
+        return;
+      }
+
+      // Save to search history
+      state.history = [q.slice(0, 28), ...state.history.filter(h => h !== q.slice(0, 28))].slice(0, 6);
+      persist();
+      renderHistory();
+
+      // If real backend API configured, fetch live quotes
+      if (state.apiBaseUrl) {
+        try {
+          showToast('正在请求后端联盟聚合接口...');
+          const res = await fetch(`${state.apiBaseUrl}/api/search?q=${encodeURIComponent(q)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.items) && data.items.length > 0) {
+              state.currentItems = data.items;
+              document.getElementById('modeBadge').textContent = '联盟实时数据';
+              document.getElementById('parsedHint').textContent = `已从后端获取 ${data.items.length} 条平台报价`;
+              renderOffers();
+              showToast('已更新实时报价并完成性价比评分');
+              return;
+            }
+          }
+          showToast('后端未返回匹配商品，已回退展示演示数据');
+        } catch (e) {
+          showToast('后端接口连接失败，请点击右上角检查网络与接口地址');
+        }
+      }
+
+      // Local demo + link platform recognition
+      const plat = detectLinkPlatform(q);
+      const lower = q.toLowerCase();
+      if (lower.includes('耳机') || lower.includes('降噪') || lower.includes('air')) {
+        state.currentItems = MOCK_GROUPS.headphone.slice();
+      } else {
+        state.currentItems = MOCK_GROUPS.cola.slice();
+      }
+      if (plat) {
+        document.getElementById('parsedHint').textContent = `已识别为【${plat}】商品链接；部署后端联盟接口后即可拉取该商品实时报价`;
+        showToast(`已识别 ${plat} 链接（当前为演示数据，接后端即可查真价）`);
+      } else {
+        document.getElementById('parsedHint').textContent = `已匹配「${q.slice(0, 18)}」演示报价组`;
+      }
+      renderOffers();
+    }
+
+    // =========================================================================
+    // 5. 渲染逻辑（排序、卡片、详情、收藏、测试用例）
+    // =========================================================================
+    function formatSales(n) {
+      if (n >= 10000) return (n / 10000).toFixed(1) + '万+';
+      return String(n);
+    }
+
+    function tierClasses(tier) {
+      if (tier === '高性价比') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      if (tier === '中等') return 'bg-sky-500/15 text-sky-300 border border-sky-500/30';
+      return 'bg-slate-500/20 text-slate-300 border border-slate-500/30';
+    }
+
+    function renderSortButtons() {
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        const active = btn.dataset.sort === state.sortBy;
+        btn.className = `sort-btn tap-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+          active
+            ? 'bg-sky-500 text-slate-950 shadow-sm'
+            : 'border border-white/10 bg-[#141A26] text-slate-300 hover:bg-white/10'
+        }`;
+      });
+    }
+
+    function renderHistory() {
+      const row = document.getElementById('historyRow');
+      const chips = document.getElementById('historyChips');
+      if (!state.history.length) {
+        row.classList.add('hidden');
+        row.classList.remove('flex');
+        return;
+      }
+      row.classList.remove('hidden');
+      row.classList.add('flex');
+      chips.innerHTML = state.history.map(h => `
+        <button data-hist="${h.replace(/"/g, '&quot;')}" class="hist-chip tap-btn rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-300 hover:bg-white/10">${h}</button>
+      `).join('');
+      chips.querySelectorAll('.hist-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('searchInput').value = btn.dataset.hist;
+          runSearch(btn.dataset.hist);
+        });
+      });
+    }
+
+    function buildOfferCard(item, scored, isLowestInGroup) {
+      const meta = PLATFORM_META[item.platform] || { color: '#475569', icon: 'SHOP' };
+      const isFav = state.favorites.some(f => f.id === item.id);
+      return `
+        <article class="card-dark rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer open-detail-card" data-id="${item.id}">
+          <div class="flex gap-3">
+            <!-- Placeholder Thumbnail -->
+            <div class="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-900 text-center">
+              <span class="rounded px-1.5 py-0.5 text-[10px] font-bold text-white" style="background:${meta.color}">${meta.icon}</span>
+              <span class="mt-1 text-[10px] text-slate-400">${item.shopType}</span>
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="rounded px-1.5 py-0.5 text-[10px] font-bold text-white" style="background:${meta.color}">${item.platform}</span>
+                <span class="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">${item.shopType} · ${item.shopScore}分</span>
+                ${isLowestInGroup ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">当前报价最低</span>' : ''}
+              </div>
+              <h3 class="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug text-white">${item.title}</h3>
+              <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                <span>好评率 ${(item.goodRate * 100).toFixed(0)}%</span>
+                <span>·</span>
+                <span>销量 ${formatSales(item.sales)}</span>
+                <span>·</span>
+                <span>${item.freight === 0 ? '包邮' : `运费 ¥${item.freight}`}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between border-t border-white/5 pt-3">
+            <div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-[11px] text-slate-400">券后</span>
+                <span class="text-xl font-extrabold text-amber-400">¥${item.couponPrice}</span>
+                <span class="text-[11px] text-slate-500 line-through">标价 ¥${item.price}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <div class="text-right">
+                <div class="text-xs font-extrabold text-sky-400">${scored.total} 分</div>
+                <span class="inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${tierClasses(scored.tier)}">${scored.tier}</span>
+              </div>
+              <button data-fav-id="${item.id}" class="fav-toggle-btn tap-btn flex h-8 w-8 items-center justify-center rounded-xl border ${
+                isFav ? 'border-sky-500/40 bg-sky-500/15 text-sky-300' : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+              }" title="收藏">
+                <i data-lucide="bookmark" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderOffers() {
+      const items = state.currentItems;
+      const median = getMedianPrice(items);
+      const minPrice = items.length ? Math.min(...items.map(i => i.couponPrice)) : 0;
+      document.getElementById('groupSummary').textContent = `同组中位价 ¥${median.toFixed(1)} · 共 ${items.length} 条报价`;
+
+      const enriched = items.map(item => ({
+        item,
+        scored: calcScore(item, median)
+      }));
+
+      if (state.sortBy === 'price') {
+        enriched.sort((a, b) => a.item.couponPrice - b.item.couponPrice);
+      } else if (state.sortBy === 'score') {
+        enriched.sort((a, b) => b.scored.total - a.scored.total);
+      } else if (state.sortBy === 'goodRate') {
+        enriched.sort((a, b) => b.item.goodRate - a.item.goodRate);
+      }
+
+      const listEl = document.getElementById('offersList');
+      listEl.innerHTML = enriched.map(({ item, scored }) =>
+        buildOfferCard(item, scored, item.couponPrice === minPrice)
+      ).join('');
+
+      wireCardEvents(listEl, enriched);
+      renderSortButtons();
+      lucide.createIcons();
+    }
+
+    function renderFavorites() {
+      const favs = state.favorites;
+      document.getElementById('favCountBadge').textContent = `${favs.length} 条`;
+      const dot = document.getElementById('navFavDot');
+      if (favs.length > 0) {
+        dot.textContent = favs.length;
+        dot.classList.remove('hidden');
+      } else {
+        dot.classList.add('hidden');
+      }
+
+      const el = document.getElementById('favList');
+      if (!favs.length) {
+        el.innerHTML = `
+          <div class="col-span-full rounded-2xl border border-dashed border-white/15 bg-[#121826] py-12 text-center">
+            <p class="text-sm font-semibold text-slate-300">暂无收藏报价</p>
+            <p class="mt-1 text-xs text-slate-500">在比价卡片上点击书签图标即可加入收藏</p>
+          </div>
+        `;
+        return;
+      }
+
+      const median = getMedianPrice(favs);
+      const enriched = favs.map(item => ({ item, scored: calcScore(item, median) }));
+      el.innerHTML = enriched.map(({ item, scored }) => buildOfferCard(item, scored, false)).join('');
+      wireCardEvents(el, enriched);
+      lucide.createIcons();
+    }
+
+    function wireCardEvents(container, enrichedList) {
+      container.querySelectorAll('.open-detail-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const found = enrichedList.find(x => x.item.id === card.dataset.id);
+          if (found) openDetail(found.item, found.scored);
+        });
+      });
+      container.querySelectorAll('.fav-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const found = enrichedList.find(x => x.item.id === btn.dataset.favId);
+          if (!found) return;
+          toggleFavorite(found.item);
+        });
+      });
+    }
+
+    function toggleFavorite(item) {
+      const exists = state.favorites.some(f => f.id === item.id);
+      if (exists) {
+        state.favorites = state.favorites.filter(f => f.id !== item.id);
+        showToast('已移出收藏');
+      } else {
+        state.favorites = [item, ...state.favorites];
+        showToast('已加入常用收藏');
+      }
+      persist();
+      renderOffers();
+      renderFavorites();
+      if (state.detailItem && state.detailItem.id === item.id) {
+        syncDetailFavBtn(item.id);
+      }
+    }
+
+    let trendChartObj = null;
+
+    function openDetail(item, scored) {
+      state.detailItem = item;
+      const meta = PLATFORM_META[item.platform] || { color: '#475569' };
+      const platEl = document.getElementById('dtPlatform');
+      platEl.textContent = item.platform;
+      platEl.style.background = meta.color;
+      document.getElementById('dtShop').textContent = `${item.shopType} · 店铺评分 ${item.shopScore}`;
+      document.getElementById('dtTitle').textContent = item.title;
+      document.getElementById('dtCouponPrice').textContent = `¥${item.couponPrice}`;
+      document.getElementById('dtListPrice').textContent = `标价 ¥${item.price}`;
+      document.getElementById('dtFreight').textContent = item.freight === 0 ? '包邮' : `运费 ¥${item.freight}`;
+
+      document.getElementById('dtTotalScore').textContent = `${scored.total} / 100`;
+      const tierEl = document.getElementById('dtTierBadge');
+      tierEl.textContent = scored.tier;
+      tierEl.className = `rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tierClasses(scored.tier)}`;
+
+      const dims = [
+        { name: '价格水平（满分40）', val: scored.breakdown.price, max: 40, color: 'bg-sky-400' },
+        { name: '好评率（满分20）', val: scored.breakdown.goodRate, max: 20, color: 'bg-emerald-400' },
+        { name: '店铺可信度（满分15）', val: scored.breakdown.shop, max: 15, color: 'bg-violet-400' },
+        { name: '销量水平（满分15）', val: scored.breakdown.sales, max: 15, color: 'bg-amber-400' },
+        { name: '售后保障（满分10）', val: scored.breakdown.afterSale, max: 10, color: 'bg-rose-400' }
+      ];
+      document.getElementById('dtBreakdownBars').innerHTML = dims.map(d => `
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-300">${d.name}</span>
+            <span class="font-bold text-white">${d.val} 分</span>
+          </div>
+          <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div class="h-full rounded-full ${d.color}" style="width:${Math.min(100, (d.val / d.max) * 100)}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('dtAfterSaleTags').innerHTML = (item.afterSale || []).map(tag => `
+        <span class="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">✓ ${tag}</span>
+      `).join('');
+
+      // 30-day chart
+      const hist = item.history30d || [item.price, item.couponPrice];
+      const minH = Math.min(...hist);
+      const maxH = Math.max(...hist);
+      const posNote = item.couponPrice <= minH * 1.03 ? '当前价处于近 30 天快照区间低位' : '当前价高于近 30 天多数快照';
+      document.getElementById('dtPositionNote').textContent = posNote;
+      document.getElementById('dtRangeText').textContent = `区间 ¥${minH} – ¥${maxH}`;
+
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (trendChartObj) trendChartObj.destroy();
+      trendChartObj = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: hist.map((_, i) => i === hist.length - 1 ? '当前' : `T-${(hist.length - 1 - i) * 4}天`),
+          datasets: [{
+            data: hist,
+            borderColor: '#38BDF8',
+            backgroundColor: 'rgba(56, 189, 248, 0.14)',
+            borderWidth: 2,
+            pointRadius: 3,
+            pointBackgroundColor: '#0B0F17',
+            pointBorderColor: '#38BDF8',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94A3B8', font: { size: 10 } } },
+            y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#94A3B8', font: { size: 10 }, callback: v => '¥' + v } }
+          }
+        }
+      });
+
+      syncDetailFavBtn(item.id);
+      document.getElementById('detailModal').classList.add('open');
+      lucide.createIcons();
+    }
+
+    function syncDetailFavBtn(id) {
+      const isFav = state.favorites.some(f => f.id === id);
+      document.getElementById('dtFavText').textContent = isFav ? '已收藏' : '收藏';
+    }
+
+    // 4 standard test cases for calcScore
+    function renderTestCases() {
+      const median = 100;
+      const cases = [
+        { name: '用例 1：自营低价高好评全售后', item: { couponPrice: 88, goodRate: 0.98, shopType: '自营', sales: 60000, afterSale: ['退货政策', '运费险', '七天无理由'] } },
+        { name: '用例 2：旗舰店中位价标准售后', item: { couponPrice: 100, goodRate: 0.94, shopType: '旗舰店', sales: 12000, afterSale: ['退货政策', '七天无理由'] } },
+        { name: '用例 3：普通店偏高价低销量', item: { couponPrice: 125, goodRate: 0.85, shopType: '普通店', sales: 300, afterSale: ['七天无理由'] } },
+        { name: '用例 4：普通店超低价无运费险', item: { couponPrice: 75, goodRate: 0.90, shopType: '普通店', sales: 2500, afterSale: ['七天无理由'] } }
+      ];
+      document.getElementById('testCasesContainer').innerHTML = cases.map(c => {
+        const res = calcScore(c.item, median);
+        return `
+          <div class="rounded-xl border border-white/10 bg-[#182032] p-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-white">${c.name}</span>
+              <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${tierClasses(res.tier)}">${res.total}分 · ${res.tier}</span>
+            </div>
+            <p class="mt-1 text-[11px] text-slate-400">
+              中位价 ¥${median} | 券后 ¥${c.item.couponPrice} → 价${res.breakdown.price} + 评${res.breakdown.goodRate} + 店${res.breakdown.shop} + 销${res.breakdown.sales} + 售${res.breakdown.afterSale}
+            </p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['compare', 'fav', 'model'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.getElementById('searchWrap').classList.toggle('hidden', tab !== 'compare');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-sky-400', active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+      if (tab === 'fav') renderFavorites();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 6. 事件绑定
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      updateNetworkUI();
+      renderHistory();
+      renderOffers();
+      renderFavorites();
+      renderTestCases();
+      lucide.createIcons();
+
+      window.addEventListener('online', updateNetworkUI);
+      window.addEventListener('offline', updateNetworkUI);
+
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearInputBtn');
+      searchInput.addEventListener('input', () => {
+        clearBtn.classList.toggle('hidden', !searchInput.value);
+      });
+      searchInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') runSearch(searchInput.value);
+      });
+      clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+      });
+      document.getElementById('searchActionBtn').addEventListener('click', () => runSearch(searchInput.value));
+
+      document.querySelectorAll('.quick-q').forEach(btn => {
+        btn.addEventListener('click', () => {
+          searchInput.value = btn.dataset.demoQ;
+          clearBtn.classList.remove('hidden');
+          runSearch(btn.dataset.demoQ);
+        });
+      });
+
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        state.history = [];
+        persist();
+        renderHistory();
+      });
+
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sortBy = btn.dataset.sort;
+          renderOffers();
+        });
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Detail modal
+      document.getElementById('closeDetailBtn').addEventListener('click', () => {
+        document.getElementById('detailModal').classList.remove('open');
+      });
+      document.getElementById('detailModal').addEventListener('click', e => {
+        if (e.target.id === 'detailModal') e.target.classList.remove('open');
+      });
+      document.getElementById('dtFavBtn').addEventListener('click', () => {
+        if (state.detailItem) toggleFavorite(state.detailItem);
+      });
+      document.getElementById('dtJumpBtn').addEventListener('click', () => {
+        if (!state.detailItem) return;
+        const target = state.detailItem;
+        showToast(`正在跳转到 ${target.platform} 领券页（正式版将附带联盟推广位）`);
+        window.open(target.webUrl, '_blank', 'noopener,noreferrer');
+      });
+
+      // Settings & network modal
+      document.getElementById('checkNetBtn').addEventListener('click', checkBackendHealth);
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        document.getElementById('apiUrlInput').value = state.apiBaseUrl;
+        updateNetworkUI();
+        document.getElementById('settingsModal').classList.add('open');
+      });
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+        document.getElementById('settingsModal').classList.remove('open');
+      });
+      document.getElementById('settingsModal').addEventListener('click', e => {
+        if (e.target.id === 'settingsModal') e.target.classList.remove('open');
+      });
+      document.getElementById('testApiBtn').addEventListener('click', () => {
+        state.apiBaseUrl = document.getElementById('apiUrlInput').value.trim().replace(/\/$/, '');
+        checkBackendHealth();
+      });
+      document.getElementById('saveApiBtn').addEventListener('click', () => {
+        state.apiBaseUrl = document.getElementById('apiUrlInput').value.trim().replace(/\/$/, '');
+        persist();
+        updateNetworkUI();
+        document.getElementById('settingsModal').classList.remove('open');
+        showToast(state.apiBaseUrl ? '已保存后端接口地址' : '已切换为第1期演示数据模式');
+      });
+    });
+  </script>
+</body>
+</html>

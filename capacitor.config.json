@@ -1,0 +1,8 @@
+{
+  "appId": "com.example.bijia",
+  "appName": "比价助手",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}

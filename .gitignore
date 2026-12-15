@@ -1,17 +1,8 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
+node_modules/
+android/
 .env
-
-# Flutter / Dart
-apps/flutter_app/.dart_tool/
-apps/flutter_app/.packages
-apps/flutter_app/build/
-apps/flutter_app/.flutter-plugins
-apps/flutter_app/.flutter-plugins-dependencies
-
-# IDE / OS
+.env.*
+!.env.example
+*.keystore
+*.jks
 .DS_Store
-.idea/
-.vscode/
